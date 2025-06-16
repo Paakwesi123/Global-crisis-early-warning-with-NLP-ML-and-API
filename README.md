@@ -1,7 +1,7 @@
 
 # Global Crisis Early Warning Dashboard
 
-A real-time, data-driven dashboard that monitors key global crisis indicators — including inflation, food insecurity, and disease outbreaks — and calculates a composite **risk score** to help decision-makers and humanitarian agencies take proactive action.
+A real time, data driven dashboard that monitors key global crisis indicators including inflation, food insecurity, and disease outbreaks and calculates a composite **risk score** to help decision makers and humanitarian agencies take proactive action.
 
 This project leverages **open data**, **simulated crisis metrics**, and **visual analytics** to provide a country-level risk profile through an interactive Streamlit interface.
 
