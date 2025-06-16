@@ -1,0 +1,50 @@
+country,inflation,food_insecurity,disease_alert,risk_score
+Africa Eastern and Southern,10.77,2,4,4.28
+Africa Western and Central,7.95,1,2,2.4
+Arab World,5.09,5,5,5.51
+Caribbean small states,6.2,4,4,4.62
+Central Europe and the Baltics,14.61,4,2,4.26
+Early-demographic dividend,7.12,3,4,4.31
+East Asia & Pacific,5.41,2,1,1.94
+East Asia & Pacific (excluding high income),5.46,9,5,7.15
+East Asia & Pacific (IDA & IBRD countries),5.52,2,0,1.35
+Euro area,8.47,10,0,4.85
+Europe & Central Asia,10.78,7,5,6.88
+Europe & Central Asia (excluding high income),13.89,1,1,2.39
+Europe & Central Asia (IDA & IBRD countries),13.89,1,2,2.99
+European Union,8.83,2,0,1.68
+Fragile and conflict affected situations,9.39,4,1,3.14
+Heavily indebted poor countries (HIPC),9.62,4,0,2.56
+High income,7.17,9,3,6.12
+IBRD only,8.81,10,2,6.08
+IDA & IBRD total,8.49,1,3,3.05
+IDA blend,7.01,9,5,7.3
+IDA only,9.46,4,2,3.75
+IDA total,8.16,9,1,5.02
+Late-demographic dividend,8.52,7,2,4.85
+Latin America & Caribbean,7.78,4,2,3.58
+Latin America & Caribbean (excluding high income),8.27,8,1,4.63
+Latin America & the Caribbean (IDA & IBRD countries),7.84,10,5,7.78
+Least developed countries: UN classification,9.39,5,2,4.14
+Low & middle income,8.32,1,5,4.23
+Low income,9.95,3,5,5.2
+Lower middle income,7.7,7,5,6.57
+Middle East & North Africa,5.0,6,0,2.9
+Middle East & North Africa (excluding high income),6.66,5,4,5.07
+Middle East & North Africa (IDA & IBRD countries),7.48,3,5,4.95
+Middle income,8.27,4,1,3.03
+North America,7.4,6,4,5.54
+OECD members,8.24,2,5,4.62
+Other small states,6.58,2,1,2.06
+Pacific island small states,6.1,7,1,4.01
+Post-demographic dividend,7.88,2,3,3.39
+Pre-demographic dividend,8.16,6,3,5.02
+Small states,6.22,6,2,4.22
+South Asia,7.67,10,5,7.77
+South Asia (IDA & IBRD),7.67,5,5,5.77
+Sub-Saharan Africa,9.39,1,4,3.74
+Sub-Saharan Africa (excluding high income),9.46,8,1,4.75
+Sub-Saharan Africa (IDA & IBRD countries),9.39,9,5,7.54
+Upper middle income,8.64,2,2,2.86
+World,7.93,7,0,3.59
+Afghanistan,13.71,2,1,2.77
