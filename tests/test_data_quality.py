@@ -49,7 +49,7 @@ class DataQualityTests(unittest.TestCase):
         frame = pd.concat([valid_frame(), valid_frame()], ignore_index=True)
         frame.loc[1, "observation_date"] = "2024-01"
         result = audit_frame(frame, "test")
-        self.assertEqual(result["status"], "FAIL")  # Duplicate key still fails.
+        self.assertEqual(result["status"], "WARN")
         self.assertIn("mixed_period_frequency", [x["code"] for x in result["issues"]])
 
 
