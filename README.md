@@ -69,13 +69,14 @@ Generated outputs:
 - `data/processed/phase2_source_metadata.json` — dataset-level counts and source limitations.
 - `logs/ingestion.log` — pipeline log.
 
-## Launch the existing dashboard
+## Launch the Phase 2 dashboard
 
 ```powershell
-python -m streamlit run dashboard.py
+python -m pip install -r requirements.txt
+python -m streamlit run dashboard_phase2.py
 ```
 
-The existing dashboard remains the Phase 1 view while Phase 2 data ingestion is validated. The Phase 2 dashboard integration follows after the new datasets have been retrieved and inspected.
+The Phase 2 dashboard provides an interactive orthographic globe and separate explorers for inflation, food security and displacement. The original `dashboard.py` is retained as the Phase 1 dashboard.
 
 ## Normalized observation schema
 
