@@ -142,6 +142,7 @@ def audit_frame(frame: pd.DataFrame, dataset_name: str) -> dict:
                 data.loc[outside_bounds, ["iso3", "observation_date", "value"]]
                 .head(5).astype(str).to_dict("records"),
             ))
+    normalized_units = data["unit"].astype("string").str.strip().str.lower()
     person_rows = normalized_units.isin(["persons", "person", "people"])
     negative_people = person_rows & (values < 0)
     if negative_people.any():
