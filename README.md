@@ -1,21 +1,32 @@
 # Global Crisis Early Warning System
 
-A developing global crisis intelligence and early-warning platform. The project is being rebuilt in stages, with data provenance and validation established before composite risk scoring or predictive modelling.
+A developing global crisis intelligence and early-warning platform. The project is being built in stages, with source provenance and validation established before composite risk scoring or predictive modelling.
 
-## Phase 1: Data foundation
+## Current phase: Phase 2 — Multi-domain data foundation
 
-The first pipeline ingests annual consumer-price inflation data from the World Bank indicator **FP.CPI.TOTL.ZG**.
+The Phase 2 pipeline ingests three independently sourced datasets:
 
-It:
-- Uses the HTTPS World Bank API with request timeouts and retry handling.
-- Builds a country registry and excludes World Bank aggregate entities.
-- Uses ISO3 country identifiers rather than country display names as keys.
-- Retrieves annual observations for 2015–2025, following API pagination.
-- Preserves source, source URL, observation year, and UTC retrieval timestamp.
-- Validates required fields, ISO3 codes, numeric values, annual dates, and duplicate records.
-- Leaves unavailable observations missing rather than inventing values.
+| Domain | Indicator | Provider | Frequency |
+|---|---|---|---|
+| Economic pressure | Consumer-price inflation (FP.CPI.TOTL.ZG) | World Bank | Annual |
+| Food security | Moderate or severe food insecurity prevalence (SN.ITK.MSFI.ZS) | FAO via World Bank WDI | Annual |
+| Displacement | Refugees under UNHCR mandate, internally displaced people, asylum-seekers | UNHCR Refugee Data Portal | Monthly or annual, as reported |
 
-**Important:** inflation is an economic indicator, not a complete crisis-risk score. Food insecurity, disease, conflict, displacement, and other indicators will be integrated only when suitable sourced datasets are implemented. The current pipeline does not generate synthetic indicator values.
+### Data handling
+
+- Country identifiers use ISO3 codes.
+- Every observation retains its indicator, unit, source, source URL, observation period and UTC retrieval timestamp.
+- Missing observations are excluded, not converted to zero.
+- The validator supports annual (YYYY) and monthly (YYYY-MM) observation periods.
+- Each domain is written to a separate CSV file to avoid mixing incompatible frequencies or units.
+
+### Important limitations
+
+- Inflation and food-insecurity prevalence are annual indicators, not real-time crisis feeds.
+- Food-insecurity prevalence is a survey-derived estimate; country-year coverage is incomplete and release timing varies.
+- UNHCR population statistics are source-reported population observations. Do not assume every series is a stock or a flow without checking its series-specific documentation. The API is best-effort and intended for research and occasional extraction, not high-availability production use. The pipeline stores retrieved data locally.
+- Conflict-event ingestion is not yet enabled. ACLED API access requires an account and credentials; credentials must be configured securely before that connector is activated.
+- The project does not yet calculate a composite crisis-risk score or produce forecasts.
 
 ## Project structure
 
@@ -24,7 +35,8 @@ It:
 ├── dashboard.py
 ├── main.py
 ├── ingestion/
-│   └── world_bank.py
+│   ├── world_bank.py
+│   └── unhcr.py
 ├── utils/
 │   └── data_validation.py
 ├── data/
@@ -37,62 +49,125 @@ It:
 ## Setup (Windows PowerShell)
 
 ```powershell
-git clone https://github.com/Paakwesi123/Global-crisis-early-warning-with-NLP-ML-and-API.git
-cd Global-crisis-early-warning-with-NLP-ML-and-API
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install --upgrade pip
-pip install -r requirements.txt
+python -m pip install -r requirements.txt
 ```
 
-## Run the data pipeline
+## Run the pipeline
 
 ```powershell
 python main.py
 ```
 
 Generated outputs:
-- `data/processed/indicator_observations.csv`
-- `data/processed/source_metadata.json`
-- `logs/ingestion.log`
 
-## Launch the dashboard
+- `data/processed/indicator_observations.csv` — annual inflation (retained for Phase 1 dashboard compatibility).
+- `data/processed/food_security_observations.csv` — FAO FIES food-insecurity prevalence.
+- `data/processed/displacement_observations.csv` — UNHCR population statistics.
+- `data/processed/phase2_source_metadata.json` — dataset-level counts and source limitations.
+- `logs/ingestion.log` — pipeline log.
+
+## Launch the Phase 2 dashboard
 
 ```powershell
-streamlit run dashboard.py
+python -m pip install -r requirements.txt
+python -m streamlit run dashboard_phase2.py
 ```
 
-## Data schema
+The Phase 2 dashboard provides an interactive orthographic globe and separate explorers for inflation, food security and displacement. The original `dashboard.py` is retained as the Phase 1 dashboard.
+
+## Phase 3 — Data quality audit
+
+Run the non-destructive audit after the Phase 2 ingestion pipeline:
+
+```powershell
+python quality_audit.py
+```
+
+The audit reads the three processed CSV files and writes:
+
+- `data/processed/phase3_quality_report.json` — dataset-level findings and issue details.
+- `data/processed/phase3_quality_summary.csv` — compact status and coverage summary.
+
+It checks required fields, blank values, ISO3 identifier format, numeric finiteness, annual/monthly period syntax, duplicate country-indicator-period keys, source URLs, retrieval timestamps, percentage bounds and non-negative population counts. It also flags inconsistent indicator metadata, country-name variants and mixed reporting frequencies.
+
+**The audit does not edit or repair source observations.** A FAIL indicates a validation defect; WARN indicates a condition requiring review. Mixed annual/monthly reporting in displacement data is reported as a warning rather than silently converted. Run the unit tests with:
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+## Normalized observation schema
 
 | Field | Meaning |
 |---|---|
-| `country_name` | World Bank country name |
+| `country_name` | Source-reported country name |
 | `iso3` | ISO3 country identifier |
-| `indicator_code` | World Bank indicator code |
-| `indicator_name` | Human-readable indicator |
-| `value` | Reported observation |
-| `unit` | Measurement unit |
-| `observation_date` | Year the value describes |
+| `indicator_code` | Stable source indicator/population code |
+| `indicator_name` | Human-readable indicator name |
+| `value` | Reported numeric observation |
+| `unit` | Percent or persons |
+| `observation_date` | Year (YYYY) or month (YYYY-MM) |
 | `source` | Data provider |
-| `source_url` | Indicator documentation |
-| `retrieved_at_utc` | Time this pipeline retrieved the value |
-
-## Data limitations
-
-- The selected inflation series is annual and may be published with a delay. It is not a live feed.
-- A missing observation is not evidence of zero inflation or low risk.
-- Cross-country comparisons must account for reporting periods and data quality.
-- No composite crisis score or forecast is produced in this phase.
+| `source_url` | Source documentation |
+| `retrieved_at_utc` | Retrieval timestamp |
 
 ## Roadmap
 
-1. Establish and test the country/indicator data foundation.
-2. Add sourced food-security, health, conflict, and displacement datasets.
-3. Develop transparent indicator normalisation and risk scoring.
-4. Add geospatial analysis, alert logic, and country intelligence profiles.
-5. Introduce anomaly detection and validated forecasting.
-6. Add intelligence briefs and reporting workflows.
+1. Establish and validate country/indicator ingestion.
+2. Integrate sourced food-security and displacement datasets.
+3. Add authenticated conflict-event data after API access is configured.
+4. Build the multi-domain dashboard and geospatial layers.
+5. Develop transparent indicator normalisation, risk scoring and alert logic.
+6. Introduce anomaly detection and validated forecasting.
+7. Add country intelligence profiles and reporting workflows.
 
-## Data source
 
-World Bank Open Data: https://data.worldbank.org/indicator/FP.CPI.TOTL.ZG
+## Phase 3 — Country and indicator coverage analysis
+
+After the data-quality audit passes, run:
+
+```powershell
+python coverage_analysis.py
+```
+
+This produces:
+
+- `data/processed/phase3_country_coverage.csv` — per-country, per-indicator observation counts, first/latest period and annual gaps within each country's observed span.
+- `data/processed/phase3_indicator_coverage.csv` — indicator-level country and period coverage.
+- `data/processed/phase3_country_code_audit.json` — comparison of observed identifiers with the World Bank country/economy registry.
+
+The registry comparison flags unmatched codes for review; it never deletes observations. The World Bank registry includes economies and territories, so it must not be described as a strict sovereign-state list. Annual gaps are reported only for annual-formatted series. The UNHCR YYYY-MM records are not assumed to be complete monthly time series: reporting can consist of annual snapshots and irregular updates.
+
+Run tests with:
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+
+## Phase 4 — Analytical metadata foundation
+
+After the Phase 3 quality and coverage checks, run:
+
+```powershell
+python analytical_foundation.py
+```
+
+This creates three review outputs without modifying the ingested observations:
+
+- `data/processed/phase4_indicator_catalog.csv` — curated definitions, units, expected frequency, temporal interpretation, population/measure, aggregation cautions and analytical use for all eight currently ingested indicators.
+- `data/processed/phase4_observation_profile.csv` — observed row/country/indicator counts, period formats, source metadata, retrieval timestamps and numeric ranges by dataset.
+- `data/processed/phase4_analytical_readiness.json` — unregistered indicators, missing files, blocking reasons and explicit readiness gates.
+
+The catalog is a controlled project interpretation layer, not a replacement for provider documentation. UNHCR population categories remain separate. In particular, the UNHCR-attributed and IDMC-attributed IDP series must not be added together. No missing values are filled, no annual data is resampled to monthly frequency, and no cross-domain score or forecast is generated.
+
+Run the test suite:
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+Phase 4 is a metadata and profiling milestone. A catalog marked ready for review does not mean the data is ready for composite scoring. Frequency harmonization, cross-domain aggregation, crisis outcome definition and historical validation remain explicit blockers.

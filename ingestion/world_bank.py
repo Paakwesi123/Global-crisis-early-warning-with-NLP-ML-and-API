@@ -1,16 +1,26 @@
-"""World Bank API ingestion for country-level annual CPI inflation."""
+"""World Bank API ingestion for country-level annual indicators."""
 
 from datetime import datetime, timezone
 import logging
+
 import requests
 from requests.adapters import HTTPAdapter
 from urllib3.util.retry import Retry
 
 BASE_URL = "https://api.worldbank.org/v2"
-INDICATOR_CODE = "FP.CPI.TOTL.ZG"
-INDICATOR_NAME = "Inflation, consumer prices (annual %)"
-SOURCE_NAME = "World Bank"
-SOURCE_URL = "https://data.worldbank.org/indicator/FP.CPI.TOTL.ZG"
+
+INFLATION = {
+    "code": "FP.CPI.TOTL.ZG",
+    "name": "Inflation, consumer prices (annual %)",
+    "unit": "percent",
+    "source": "World Bank",
+}
+FOOD_INSECURITY = {
+    "code": "SN.ITK.MSFI.ZS",
+    "name": "Prevalence of moderate or severe food insecurity in the population (%)",
+    "unit": "percent",
+    "source": "FAO via World Bank World Development Indicators",
+}
 
 
 def build_session():
@@ -21,11 +31,12 @@ def build_session():
         backoff_factor=0.8,
         status_forcelist=(429, 500, 502, 503, 504),
         allowed_methods=("GET",),
+        respect_retry_after_header=True,
     )
     adapter = HTTPAdapter(max_retries=retry)
     session = requests.Session()
     session.mount("https://", adapter)
-    session.headers.update({"User-Agent": "GlobalCrisisEarlyWarning/1.0"})
+    session.headers.update({"User-Agent": "GlobalCrisisEarlyWarning/2.0"})
     return session
 
 
@@ -61,14 +72,22 @@ def fetch_country_registry(session=None):
     return countries
 
 
-def fetch_inflation_observations(start_year=2015, end_year=2025, session=None):
-    """Fetch annual inflation observations, retaining only recognised countries."""
+def fetch_world_bank_indicator(
+    indicator_code,
+    indicator_name,
+    unit,
+    source_name,
+    start_year=2015,
+    end_year=2025,
+    session=None,
+):
+    """Fetch one annual World Bank indicator and preserve source provenance."""
     if start_year > end_year:
         raise ValueError("start_year must be less than or equal to end_year.")
 
     session = session or build_session()
     country_registry = fetch_country_registry(session)
-    url = f"{BASE_URL}/country/all/indicator/{INDICATOR_CODE}"
+    url = f"{BASE_URL}/country/all/indicator/{indicator_code}"
     params = {
         "format": "json",
         "per_page": 20000,
@@ -76,49 +95,77 @@ def fetch_inflation_observations(start_year=2015, end_year=2025, session=None):
     }
 
     first_page = _get_json(session, url, {**params, "page": 1})
-    metadata = first_page[0] or {}
-    pages = int(metadata.get("pages", 1))
+    pages = int((first_page[0] or {}).get("pages", 1))
     entries = list(first_page[1] or [])
-
     for page in range(2, pages + 1):
         payload = _get_json(session, url, {**params, "page": page})
         entries.extend(payload[1] or [])
 
     retrieved_at = datetime.now(timezone.utc).isoformat()
+    source_url = f"https://data.worldbank.org/indicator/{indicator_code}"
     records = []
+
     for entry in entries:
         country = entry.get("country") or {}
-        iso3 = str(entry.get("countryiso3code") or country.get("id") or "").strip().upper()
+        iso3 = str(
+            entry.get("countryiso3code") or country.get("id") or ""
+        ).strip().upper()
         value = entry.get("value")
         year = entry.get("date")
 
-        # Missing observations remain missing; aggregates are excluded.
         if iso3 not in country_registry or value is None or not year:
             continue
 
         records.append({
             "country_name": country_registry[iso3],
             "iso3": iso3,
-            "indicator_code": INDICATOR_CODE,
-            "indicator_name": INDICATOR_NAME,
+            "indicator_code": indicator_code,
+            "indicator_name": indicator_name,
             "value": float(value),
-            "unit": "percent",
+            "unit": unit,
             "observation_date": str(year),
-            "source": SOURCE_NAME,
-            "source_url": SOURCE_URL,
+            "source": source_name,
+            "source_url": source_url,
             "retrieved_at_utc": retrieved_at,
         })
 
     if not records:
         sample = entries[0] if entries else None
         logging.error(
-            "No observations matched the country registry. Registry size=%s; "
-            "indicator rows=%s; first indicator row=%r",
-            len(country_registry), len(entries), sample,
+            "No %s observations matched the country registry. "
+            "Registry size=%s; indicator rows=%s; first row=%r",
+            indicator_code, len(country_registry), len(entries), sample,
         )
 
     logging.info(
-        "Retrieved %s inflation observations for %s recognised countries.",
-        len(records), len({row["iso3"] for row in records}),
+        "Retrieved %s observations for %s (%s).",
+        len(records), indicator_code,
+        len({row["iso3"] for row in records}),
     )
     return records
+
+
+def fetch_inflation_observations(start_year=2015, end_year=2025, session=None):
+    """Backward-compatible Phase 1 entry point for inflation."""
+    return fetch_world_bank_indicator(
+        indicator_code=INFLATION["code"],
+        indicator_name=INFLATION["name"],
+        unit=INFLATION["unit"],
+        source_name=INFLATION["source"],
+        start_year=start_year,
+        end_year=end_year,
+        session=session,
+    )
+
+
+def fetch_food_insecurity_observations(start_year=2015, end_year=2025, session=None):
+    """Fetch FAO FIES moderate/severe food insecurity prevalence via WDI."""
+    return fetch_world_bank_indicator(
+        indicator_code=FOOD_INSECURITY["code"],
+        indicator_name=FOOD_INSECURITY["name"],
+        unit=FOOD_INSECURITY["unit"],
+        source_name=FOOD_INSECURITY["source"],
+        start_year=start_year,
+        end_year=end_year,
+        session=session,
+    )

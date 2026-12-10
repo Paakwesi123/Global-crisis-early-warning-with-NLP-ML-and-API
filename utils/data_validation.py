@@ -1,6 +1,7 @@
-"""Data-quality checks for indicator observation records."""
+"""Data-quality checks for annual and monthly indicator observations."""
 
 import math
+import re
 import pandas as pd
 
 REQUIRED_COLUMNS = [
@@ -28,14 +29,25 @@ def validate_observations(frame):
     if not clean["value"].map(math.isfinite).all():
         raise ValueError("Observation values contain non-finite numbers.")
 
-    clean["observation_date"] = clean["observation_date"].astype(str)
-    if not clean["observation_date"].str.fullmatch(r"\d{4}").all():
-        raise ValueError("This dataset expects annual observations in YYYY format.")
+    clean["observation_date"] = clean["observation_date"].astype(str).str.strip()
+    valid_periods = clean["observation_date"].map(
+        lambda value: bool(re.fullmatch(r"\d{4}(?:-\d{2})?", value))
+    )
+    if not valid_periods.all():
+        examples = clean.loc[~valid_periods, "observation_date"].head(5).tolist()
+        raise ValueError(f"Invalid observation periods; expected YYYY or YYYY-MM: {examples}")
+
+    monthly = clean["observation_date"].str.fullmatch(r"\d{4}-\d{2}")
+    months = clean.loc[monthly, "observation_date"].str[-2:].astype(int)
+    if not months.between(1, 12).all():
+        raise ValueError("Monthly observation periods contain invalid month values.")
 
     key = ["iso3", "indicator_code", "observation_date"]
     duplicates = clean.duplicated(key, keep=False)
     if duplicates.any():
         examples = clean.loc[duplicates, key].head(5).to_dict("records")
-        raise ValueError(f"Duplicate country-indicator-year records: {examples}")
+        raise ValueError(f"Duplicate country-indicator-period records: {examples}")
 
-    return clean.sort_values(["iso3", "indicator_code", "observation_date"]).reset_index(drop=True)
+    return clean.sort_values(
+        ["iso3", "indicator_code", "observation_date"]
+    ).reset_index(drop=True)
