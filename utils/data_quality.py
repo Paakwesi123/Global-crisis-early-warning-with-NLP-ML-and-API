@@ -8,8 +8,6 @@ from __future__ import annotations
 
 import math
 import re
-from collections import Counter
-
 import pandas as pd
 
 REQUIRED_COLUMNS = {
@@ -19,6 +17,10 @@ REQUIRED_COLUMNS = {
 KEY_COLUMNS = ["iso3", "indicator_code", "observation_date"]
 PERIOD_PATTERN = re.compile(r"^\d{4}(?:-(?:0[1-9]|1[0-2]))?$")
 ISO3_PATTERN = re.compile(r"^[A-Z]{3}$")
+
+# Bounds are defined by indicator semantics, not by the storage unit alone.
+# Inflation is a rate of change: negative deflation and values above 100% are valid.
+BOUNDED_PERCENT_INDICATORS = {"SN.ITK.MSFI.ZS": (0.0, 100.0)}
 
 
 def _issue(code, severity, count, message, examples=None):
@@ -125,14 +127,21 @@ def audit_frame(frame: pd.DataFrame, dataset_name: str) -> dict:
             "Retrieval timestamps must be parseable UTC timestamps.",
         ))
 
-    normalized_units = data["unit"].str.lower()
-    percent_rows = normalized_units.isin(["percent", "%", "percentage"])
-    bad_percent = percent_rows & ((values < 0) | (values > 100))
-    if bad_percent.any():
-        issues.append(_issue(
-            "percent_out_of_range", "FAIL", int(bad_percent.sum()),
-            "Percentage observations must fall between 0 and 100.",
-        ))
+    # Apply numeric bounds only where the indicator definition warrants them.
+    # A unit label such as "percent" is not sufficient: inflation can be
+    # negative during deflation and can exceed 100% during hyperinflation.
+    for indicator_code, (lower_bound, upper_bound) in BOUNDED_PERCENT_INDICATORS.items():
+        indicator_rows = data["indicator_code"].eq(indicator_code)
+        outside_bounds = indicator_rows & (
+            (values < lower_bound) | (values > upper_bound)
+        )
+        if outside_bounds.any():
+            issues.append(_issue(
+                "indicator_value_out_of_range", "FAIL", int(outside_bounds.sum()),
+                f"{indicator_code} values must fall between {lower_bound:g} and {upper_bound:g}.",
+                data.loc[outside_bounds, ["iso3", "observation_date", "value"]]
+                .head(5).astype(str).to_dict("records"),
+            ))
     person_rows = normalized_units.isin(["persons", "person", "people"])
     negative_people = person_rows & (values < 0)
     if negative_people.any():
@@ -176,7 +185,6 @@ def audit_frame(frame: pd.DataFrame, dataset_name: str) -> dict:
 
     # Report missing periods as coverage gaps, never as zero-valued observations.
     valid_data = data.loc[valid_period & ~bad_numeric].copy()
-    years = periods[valid_period].str[:4]
     period_start = str(periods[valid_period].min()) if valid_period.any() else None
     period_end = str(periods[valid_period].max()) if valid_period.any() else None
     expected_periods = {}
