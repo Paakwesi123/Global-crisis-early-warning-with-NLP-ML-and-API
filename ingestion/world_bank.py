@@ -48,10 +48,13 @@ def fetch_country_registry(session=None):
     )
     countries = {}
     for item in payload[1] or []:
-        iso3 = str(item.get("id", "")).upper()
-        region = (item.get("region") or {}).get("id")
+        iso3 = str(item.get("id") or item.get("iso3Code") or "").strip().upper()
+        region_data = item.get("region") or {}
+        region_id = str(region_data.get("id", "")).strip().upper()
+        region_name = str(region_data.get("value", "")).strip().lower()
         name = item.get("name")
-        if len(iso3) == 3 and iso3.isalpha() and region != "NA" and name:
+        is_aggregate = region_id == "NA" or region_name == "aggregates"
+        if len(iso3) == 3 and iso3.isalpha() and not is_aggregate and name:
             countries[iso3] = name
     if not countries:
         raise ValueError("World Bank country registry returned no valid countries.")
@@ -85,7 +88,7 @@ def fetch_inflation_observations(start_year=2015, end_year=2025, session=None):
     records = []
     for entry in entries:
         country = entry.get("country") or {}
-        iso3 = str(country.get("id", "")).upper()
+        iso3 = str(entry.get("countryiso3code") or country.get("id") or "").strip().upper()
         value = entry.get("value")
         year = entry.get("date")
 
@@ -105,6 +108,14 @@ def fetch_inflation_observations(start_year=2015, end_year=2025, session=None):
             "source_url": SOURCE_URL,
             "retrieved_at_utc": retrieved_at,
         })
+
+    if not records:
+        sample = entries[0] if entries else None
+        logging.error(
+            "No observations matched the country registry. Registry size=%s; "
+            "indicator rows=%s; first indicator row=%r",
+            len(country_registry), len(entries), sample,
+        )
 
     logging.info(
         "Retrieved %s inflation observations for %s recognised countries.",
