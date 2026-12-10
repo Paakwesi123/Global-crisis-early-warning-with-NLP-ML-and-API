@@ -24,7 +24,7 @@ The Phase 2 pipeline ingests three independently sourced datasets:
 
 - Inflation and food-insecurity prevalence are annual indicators, not real-time crisis feeds.
 - Food-insecurity prevalence is a survey-derived estimate; country-year coverage is incomplete and release timing varies.
-- UNHCR population statistics are official reported stock/flow data. The API is best-effort and intended for research and occasional extraction, not high-availability production use. The pipeline stores retrieved data locally.
+- UNHCR population statistics are source-reported population observations. Do not assume every series is a stock or a flow without checking its series-specific documentation. The API is best-effort and intended for research and occasional extraction, not high-availability production use. The pipeline stores retrieved data locally.
 - Conflict-event ingestion is not yet enabled. ACLED API access requires an account and credentials; credentials must be configured securely before that connector is activated.
 - The project does not yet calculate a composite crisis-risk score or produce forecasts.
 
@@ -146,3 +146,28 @@ Run tests with:
 ```powershell
 python -m unittest discover -s tests -v
 ```
+
+
+## Phase 4 — Analytical metadata foundation
+
+After the Phase 3 quality and coverage checks, run:
+
+```powershell
+python analytical_foundation.py
+```
+
+This creates three review outputs without modifying the ingested observations:
+
+- `data/processed/phase4_indicator_catalog.csv` — curated definitions, units, expected frequency, temporal interpretation, population/measure, aggregation cautions and analytical use for all eight currently ingested indicators.
+- `data/processed/phase4_observation_profile.csv` — observed row/country/indicator counts, period formats, source metadata, retrieval timestamps and numeric ranges by dataset.
+- `data/processed/phase4_analytical_readiness.json` — unregistered indicators, missing files, blocking reasons and explicit readiness gates.
+
+The catalog is a controlled project interpretation layer, not a replacement for provider documentation. UNHCR population categories remain separate. In particular, the UNHCR-attributed and IDMC-attributed IDP series must not be added together. No missing values are filled, no annual data is resampled to monthly frequency, and no cross-domain score or forecast is generated.
+
+Run the test suite:
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+Phase 4 is a metadata and profiling milestone. A catalog marked ready for review does not mean the data is ready for composite scoring. Frequency harmonization, cross-domain aggregation, crisis outcome definition and historical validation remain explicit blockers.
