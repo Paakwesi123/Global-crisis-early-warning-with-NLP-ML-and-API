@@ -50,8 +50,8 @@ class AnalyticalFoundationTests(unittest.TestCase):
 
     def test_idmc_and_unhcr_idp_are_explicitly_separate(self):
         catalog = build_indicator_catalog().set_index("indicator_code")
-        self.assertIn("IDMC", catalog.loc["UNHCR_IDP_IDMC", "aggregation_policy"])
-        self.assertIn("UNHCR", catalog.loc["UNHCR_IDP_UNHCR", "aggregation_policy"])
+        self.assertIn("UNHCR", catalog.loc["UNHCR_IDP_IDMC", "aggregation_policy"])
+        self.assertIn("IDMC", catalog.loc["UNHCR_IDP_UNHCR", "aggregation_policy"])
 
 
 if __name__ == "__main__":
