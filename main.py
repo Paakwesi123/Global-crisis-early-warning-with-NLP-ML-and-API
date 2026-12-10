@@ -1,55 +1,76 @@
-import requests
+"""Run the Phase 1 World Bank data-ingestion pipeline."""
+
+import json
+import logging
+from pathlib import Path
+from datetime import datetime, timezone
+
 import pandas as pd
-import random
-import os
+
+from ingestion.world_bank import fetch_inflation_observations
+from utils.data_validation import validate_observations
+
+ROOT = Path(__file__).resolve().parent
+RAW_DIR = ROOT / "data" / "raw"
+PROCESSED_DIR = ROOT / "data" / "processed"
+LOG_DIR = ROOT / "logs"
+OUTPUT_FILE = PROCESSED_DIR / "indicator_observations.csv"
+METADATA_FILE = PROCESSED_DIR / "source_metadata.json"
 
 
-# World Bank API for Inflation
+def run_pipeline():
+    for directory in (RAW_DIR, PROCESSED_DIR, LOG_DIR):
+        directory.mkdir(parents=True, exist_ok=True)
 
-print("Fetching inflation data from World Bank...")
-url = "http://api.worldbank.org/v2/country/all/indicator/FP.CPI.TOTL.ZG?format=json&date=2022"
-response = requests.get(url)
-data = response.json()
+    logging.basicConfig(
+        level=logging.INFO,
+        format="%(asctime)s | %(levelname)s | %(message)s",
+        handlers=[
+            logging.StreamHandler(),
+            logging.FileHandler(LOG_DIR / "ingestion.log", encoding="utf-8"),
+        ],
+        force=True,
+    )
 
-# Extract data from the second element of the response
-records = []
-if len(data) > 1:
-    for entry in data[1]:
-        country = entry['country']['value']
-        inflation = entry['value']
-        if inflation is not None:
-            records.append({
-                'country': country,
-                'inflation': round(inflation, 2)
-            })
+    logging.info("Starting World Bank inflation ingestion.")
+    records = fetch_inflation_observations(start_year=2015, end_year=2025)
+    if not records:
+        raise RuntimeError("The World Bank API returned no usable observations.")
 
-# Convert to DataFrame
-inflation_df = pd.DataFrame(records)
+    observations = validate_observations(pd.DataFrame(records))
+    observations.to_csv(OUTPUT_FILE, index=False, encoding="utf-8")
 
+    metadata = {
+        "pipeline": "Global Crisis Early Warning - Phase 1",
+        "source": "World Bank",
+        "indicator_code": "FP.CPI.TOTL.ZG",
+        "indicator_name": "Inflation, consumer prices (annual %)",
+        "source_url": "https://data.worldbank.org/indicator/FP.CPI.TOTL.ZG",
+        "period_requested": "2015-2025",
+        "retrieved_at_utc": datetime.now(timezone.utc).isoformat(),
+        "observation_count": int(len(observations)),
+        "country_count": int(observations["iso3"].nunique()),
+        "data_file": "data/processed/indicator_observations.csv",
+        "limitations": [
+            "Annual data is not a real-time crisis feed.",
+            "Missing values are excluded, not replaced with zero.",
+            "This pipeline ingests inflation only; it does not calculate a composite crisis risk score.",
+        ],
+    }
+    METADATA_FILE.write_text(json.dumps(metadata, indent=2), encoding="utf-8")
 
-# Simulate Other Indicators
-
-print("Simulating food insecurity and disease outbreak levels...")
-random.seed(42)  # for reproducibility
-
-inflation_df['food_insecurity'] = [random.randint(1, 10) for _ in range(len(inflation_df))]
-inflation_df['disease_alert'] = [random.randint(0, 5) for _ in range(len(inflation_df))]  # 0 = no alert, 5 = critical
-
-
-# Risk Score Calculation (0-10)
-
-def compute_risk(row):
-    score = 0
-    score += min(row['inflation'] / 10, 3)  # cap inflation impact at 3
-    score += row['food_insecurity'] * 0.4   # up to 4
-    score += row['disease_alert'] * 0.6     # up to 3
-    return round(min(score, 10), 2)
-
-inflation_df['risk_score'] = inflation_df.apply(compute_risk, axis=1)
+    logging.info(
+        "Pipeline completed: %s observations across %s countries.",
+        metadata["observation_count"], metadata["country_count"],
+    )
+    logging.info("Saved observations to %s", OUTPUT_FILE)
+    return metadata
 
 
-# Save to CSV
-
-os.makedirs("data", exist_ok=True)
-inflation_df.to_csv("data/risk_scores.csv", index=False)
-print("Saved risk scores to data/risk_scores.csv")
+if __name__ == "__main__":
+    try:
+        summary = run_pipeline()
+        print(json.dumps(summary, indent=2))
+    except Exception:
+        logging.exception("Data pipeline failed.")
+        raise
