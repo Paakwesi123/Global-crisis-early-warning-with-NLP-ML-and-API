@@ -16,11 +16,14 @@ from urllib3.util.retry import Retry
 
 BASE_URL = "https://api-data.unhcr.org/api/v0"
 SERIES_CODE = "PopStatsOfficial"
-POPULATION_TYPES = ("REF_UNHCR", "IDP", "ASY")
+POPULATION_TYPES = ("REF_UNHCR", "REF_UNRWA", "OIP", "ASY", "IDP_UNHCR", "IDP_IDMC")
 POPULATION_LABELS = {
     "REF_UNHCR": "Refugees under UNHCR's mandate",
-    "IDP": "Internally displaced people",
+    "REF_UNRWA": "Palestine refugees under UNRWA's mandate",
+    "OIP": "Other people in need of international protection",
     "ASY": "Asylum-seekers",
+    "IDP_UNHCR": "Internally displaced people (UNHCR)",
+    "IDP_IDMC": "Internally displaced people (IDMC)",
 }
 SOURCE_NAME = "UNHCR Refugee Data Portal"
 SOURCE_URL = "https://refugeedata.unhcr.org/en/documentation/technical-reference/api/"
@@ -44,7 +47,7 @@ def build_session():
 
 
 def fetch_displacement_observations(start_year=2015, session=None):
-    """Fetch headline stock observations for refugees, IDPs and asylum-seekers."""
+    """Fetch official displacement population observations from UNHCR."""
     session = session or build_session()
     url = f"{BASE_URL}/data/{SERIES_CODE}"
     params = {
@@ -75,7 +78,9 @@ def fetch_displacement_observations(start_year=2015, session=None):
 
             if not re.fullmatch(r"[A-Z]{3}", iso3):
                 continue
-            if not re.fullmatch(r"\d{4}(?:-\d{2})?", period):
+            if not re.fullmatch(r"\d{4}(?:-(?:0[1-9]|1[0-2]))?", period):
+                continue
+            if int(period[:4]) < int(start_year):
                 continue
             if pop_type not in POPULATION_TYPES or value is None or not country_name:
                 continue
