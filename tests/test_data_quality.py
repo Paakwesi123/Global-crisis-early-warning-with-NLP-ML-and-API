@@ -57,6 +57,13 @@ class DataQualityTests(unittest.TestCase):
         result = audit_frame(frame, "test")
         self.assertEqual(result["status"], "PASS")
 
+    def test_negative_population_count_fails(self):
+        frame = valid_frame()
+        frame.loc[0, "unit"] = "persons"
+        frame.loc[0, "value"] = -1
+        result = audit_frame(frame, "test")
+        self.assertIn("negative_population_value", [x["code"] for x in result["issues"]])
+
     def test_mixed_frequency_warns(self):
         frame = pd.concat([valid_frame(), valid_frame()], ignore_index=True)
         frame.loc[1, "observation_date"] = "2024-01"
