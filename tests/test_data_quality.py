@@ -39,11 +39,23 @@ class DataQualityTests(unittest.TestCase):
         result = audit_frame(frame, "test")
         self.assertIn("invalid_observation_period", [x["code"] for x in result["issues"]])
 
-    def test_percent_above_100_fails(self):
+    def test_food_insecurity_above_100_fails(self):
         frame = valid_frame()
+        frame.loc[0, "indicator_code"] = "SN.ITK.MSFI.ZS"
         frame.loc[0, "value"] = 101
         result = audit_frame(frame, "test")
-        self.assertIn("percent_out_of_range", [x["code"] for x in result["issues"]])
+        self.assertIn("indicator_value_out_of_range", [x["code"] for x in result["issues"]])
+
+    def test_inflation_can_be_negative_or_above_100(self):
+        frame = valid_frame()
+        frame.loc[0, "indicator_code"] = "FP.CPI.TOTL.ZG"
+        frame.loc[0, "value"] = -2.5
+        result = audit_frame(frame, "test")
+        self.assertEqual(result["status"], "PASS")
+
+        frame.loc[0, "value"] = 125.0
+        result = audit_frame(frame, "test")
+        self.assertEqual(result["status"], "PASS")
 
     def test_mixed_frequency_warns(self):
         frame = pd.concat([valid_frame(), valid_frame()], ignore_index=True)
