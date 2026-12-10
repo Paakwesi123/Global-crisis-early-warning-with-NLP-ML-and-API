@@ -123,3 +123,26 @@ python -m unittest discover -s tests -v
 5. Develop transparent indicator normalisation, risk scoring and alert logic.
 6. Introduce anomaly detection and validated forecasting.
 7. Add country intelligence profiles and reporting workflows.
+
+
+## Phase 3 — Country and indicator coverage analysis
+
+After the data-quality audit passes, run:
+
+```powershell
+python coverage_analysis.py
+```
+
+This produces:
+
+- `data/processed/phase3_country_coverage.csv` — per-country, per-indicator observation counts, first/latest period and annual gaps within each country's observed span.
+- `data/processed/phase3_indicator_coverage.csv` — indicator-level country and period coverage.
+- `data/processed/phase3_country_code_audit.json` — comparison of observed identifiers with the World Bank country/economy registry.
+
+The registry comparison flags unmatched codes for review; it never deletes observations. The World Bank registry includes economies and territories, so it must not be described as a strict sovereign-state list. Annual gaps are reported only for annual-formatted series. The UNHCR YYYY-MM records are not assumed to be complete monthly time series: reporting can consist of annual snapshots and irregular updates.
+
+Run tests with:
+
+```powershell
+python -m unittest discover -s tests -v
+```
