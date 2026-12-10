@@ -78,6 +78,27 @@ python -m streamlit run dashboard_phase2.py
 
 The Phase 2 dashboard provides an interactive orthographic globe and separate explorers for inflation, food security and displacement. The original `dashboard.py` is retained as the Phase 1 dashboard.
 
+## Phase 3 — Data quality audit
+
+Run the non-destructive audit after the Phase 2 ingestion pipeline:
+
+```powershell
+python quality_audit.py
+```
+
+The audit reads the three processed CSV files and writes:
+
+- `data/processed/phase3_quality_report.json` — dataset-level findings and issue details.
+- `data/processed/phase3_quality_summary.csv` — compact status and coverage summary.
+
+It checks required fields, blank values, ISO3 identifier format, numeric finiteness, annual/monthly period syntax, duplicate country-indicator-period keys, source URLs, retrieval timestamps, percentage bounds and non-negative population counts. It also flags inconsistent indicator metadata, country-name variants and mixed reporting frequencies.
+
+**The audit does not edit or repair source observations.** A FAIL indicates a validation defect; WARN indicates a condition requiring review. Mixed annual/monthly reporting in displacement data is reported as a warning rather than silently converted. Run the unit tests with:
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
 ## Normalized observation schema
 
 | Field | Meaning |
