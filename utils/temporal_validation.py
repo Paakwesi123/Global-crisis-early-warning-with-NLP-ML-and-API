@@ -77,10 +77,6 @@ def audit_temporal_frame(
     data["retrieved_dt"] = pd.to_datetime(
         data["retrieved_at_utc"], errors="coerce", utc=True
     )
-    data["period_end"] = pd.NaT
-    for idx, period in data.loc[valid_period, "observation_date"].items():
-        data.at[idx, "period_end"] = pd.Timestamp(_period_end(str(period)))
-
     data["iqr_outlier_candidate"] = False
     for _, indices in data.groupby("indicator_code", dropna=False).groups.items():
         data.loc[indices, "iqr_outlier_candidate"] = _iqr_outliers(
@@ -98,9 +94,12 @@ def audit_temporal_frame(
         if frequency == "annual" and periods:
             years = [int(item) for item in periods]
             annual_gaps = sorted(set(range(min(years), max(years) + 1)) - set(years))
-        retrievals = group["retrieved_dt"].dropna()
-        latest_retrieval = retrievals.max() if not retrievals.empty else pd.NaT
         latest_period = periods[-1] if periods else ""
+        latest_period_rows = group.loc[
+            group["observation_date"].astype(str).eq(latest_period)
+        ] if latest_period else group.iloc[0:0]
+        retrievals = latest_period_rows["retrieved_dt"].dropna()
+        latest_retrieval = retrievals.max() if not retrievals.empty else pd.NaT
         latest_end = _period_end(latest_period) if latest_period else None
         reference_age = (now.date() - latest_end).days if latest_end else None
         retrieval_age = (
@@ -136,9 +135,12 @@ def audit_temporal_frame(
     for indicator, group in data.groupby("indicator_code", dropna=False, sort=True):
         valid = group.loc[group["period_valid"]]
         periods = sorted(valid["observation_date"].dropna().astype(str).unique())
-        retrievals = group["retrieved_dt"].dropna()
-        latest_retrieval = retrievals.max() if not retrievals.empty else pd.NaT
         latest_period = periods[-1] if periods else ""
+        latest_period_rows = group.loc[
+            group["observation_date"].astype(str).eq(latest_period)
+        ] if latest_period else group.iloc[0:0]
+        retrievals = latest_period_rows["retrieved_dt"].dropna()
+        latest_retrieval = retrievals.max() if not retrievals.empty else pd.NaT
         period_end = _period_end(latest_period) if latest_period else None
         retrieval_age = (
             (now - latest_retrieval.to_pydatetime()).total_seconds() / 86400
