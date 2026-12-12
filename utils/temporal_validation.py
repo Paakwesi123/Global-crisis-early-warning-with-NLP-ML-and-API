@@ -1,7 +1,7 @@
 """Temporal integrity diagnostics that preserve source observations.
 
 The module reports reference-period age, retrieval age, annual gaps and
-statistical outlier candidates. It never imputes, resamples, deletes or
+conservative within-country inflation review candidates. It never imputes, resamples, deletes or
 rewrites source observations.
 """
 from __future__ import annotations
@@ -39,18 +39,19 @@ def _frequency(periods: pd.Series) -> str:
     return "mixed_or_invalid"
 
 
-def _iqr_outliers(values: pd.Series) -> pd.Series:
-    numeric = pd.to_numeric(values, errors="coerce")
+def _inflation_mad_candidates(group: pd.DataFrame) -> pd.Series:
+    """Flag unusual values within one country's own inflation history."""
+    flags = pd.Series(False, index=group.index)
+    numeric = pd.to_numeric(group["value"], errors="coerce")
     valid = numeric.dropna()
-    flags = pd.Series(False, index=values.index)
-    if len(valid) < 4:
+    if len(valid) < 5:
         return flags
-    q1, q3 = valid.quantile([0.25, 0.75])
-    spread = q3 - q1
-    if spread == 0:
+    median = valid.median()
+    mad = (valid - median).abs().median()
+    if mad == 0 or pd.isna(mad):
         return flags
-    lower, upper = q1 - 1.5 * spread, q3 + 1.5 * spread
-    return numeric.lt(lower) | numeric.gt(upper)
+    modified_z = 0.6745 * (numeric - median) / mad
+    return modified_z.abs().gt(3.5).fillna(False)
 
 
 def audit_temporal_frame(
@@ -77,11 +78,19 @@ def audit_temporal_frame(
     data["retrieved_dt"] = pd.to_datetime(
         data["retrieved_at_utc"], errors="coerce", utc=True
     )
-    data["iqr_outlier_candidate"] = False
-    for _, indices in data.groupby("indicator_code", dropna=False).groups.items():
-        data.loc[indices, "iqr_outlier_candidate"] = _iqr_outliers(
-            data.loc[indices, "value_numeric"]
-        )
+    data["statistical_review_candidate"] = False
+    # Do not pool countries or compare absolute displacement counts.
+    inflation = data.loc[data["indicator_code"].eq("FP.CPI.TOTL.ZG")]
+    for _, indices in inflation.groupby("iso3", dropna=False).groups.items():
+        group = data.loc[indices]
+        annual = group.loc[
+            group["period_valid"]
+            & group["observation_date"].str.fullmatch(r"\d{4}", na=False)
+        ]
+        if len(annual):
+            data.loc[annual.index, "statistical_review_candidate"] = (
+                _inflation_mad_candidates(annual)
+            )
 
     country_indicator_rows = []
     for (indicator, iso3), group in data.groupby(
@@ -125,7 +134,7 @@ def audit_temporal_frame(
             "retrieval_age_days": round(retrieval_age, 2) if retrieval_age is not None else None,
             "invalid_period_rows": int((~group["period_valid"]).sum()),
             "invalid_numeric_rows": int(group["value_numeric"].isna().sum()),
-            "iqr_outlier_candidate_count": int(group["iqr_outlier_candidate"].sum()),
+            "statistical_review_candidate_count": int(group["iqr_outlier_candidate"].sum()),
             "temporal_interpretation": catalog.get(
                 "temporal_semantics", "No curated temporal interpretation."
             ),
@@ -170,7 +179,7 @@ def audit_temporal_frame(
             "source_url_values": " | ".join(sorted(group["source_url"].dropna().astype(str).unique())),
         })
 
-    outlier_rows = data.loc[data["iqr_outlier_candidate"]].copy()
+    outlier_rows = data.loc[data["statistical_review_candidate"]].copy()
     outlier_records = []
     for _, row in outlier_rows.iterrows():
         outlier_records.append({
@@ -180,7 +189,8 @@ def audit_temporal_frame(
             "observation_date": str(row["observation_date"]),
             "value": row["value_numeric"],
             "unit": str(row["unit"]),
-            "outlier_method": "1.5x IQR within indicator across pooled countries and periods",
+            "outlier_method": "Within-country modified MAD z-score on annual inflation history; minimum 5 observations; threshold 3.5",
+            "review_reason": "Unusual relative to this country’s observed inflation history; may be a genuine crisis and is not invalid by itself.",
             "review_status": "REVIEW_CANDIDATE_NOT_INVALID",
         })
     return country_indicator_rows, freshness_rows, outlier_records
