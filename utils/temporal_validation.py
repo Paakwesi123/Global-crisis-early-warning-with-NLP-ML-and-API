@@ -134,7 +134,7 @@ def audit_temporal_frame(
             "retrieval_age_days": round(retrieval_age, 2) if retrieval_age is not None else None,
             "invalid_period_rows": int((~group["period_valid"]).sum()),
             "invalid_numeric_rows": int(group["value_numeric"].isna().sum()),
-            "statistical_review_candidate_count": int(group["iqr_outlier_candidate"].sum()),
+            "statistical_review_candidate_count": int(group["statistical_review_candidate"].sum()),
             "temporal_interpretation": catalog.get(
                 "temporal_semantics", "No curated temporal interpretation."
             ),
@@ -189,7 +189,7 @@ def audit_temporal_frame(
             "observation_date": str(row["observation_date"]),
             "value": row["value_numeric"],
             "unit": str(row["unit"]),
-            "outlier_method": "Within-country modified MAD z-score on annual inflation history; minimum 5 observations; threshold 3.5",
+            "outlier_method": "within-country modified MAD z-score on annual inflation history; minimum 5 observations; threshold 3.5",
             "review_reason": "Unusual relative to this country’s observed inflation history; may be a genuine crisis and is not invalid by itself.",
             "review_status": "REVIEW_CANDIDATE_NOT_INVALID",
         })
