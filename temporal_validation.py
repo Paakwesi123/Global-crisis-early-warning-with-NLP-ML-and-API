@@ -70,8 +70,10 @@ def run_temporal_validation() -> dict:
             "The estimated publication lag is a proxy from reference-period end to retrieval, not a verified publication delay.",
             "Source-reported YYYY-MM displacement periods are not assumed to form a complete monthly series.",
             "Annual gaps are reported only for annual series and are not filled.",
-            "IQR outlier candidates are review flags, not invalid-data determinations.",
-            "Pooled IQR screening can flag legitimate cross-country heterogeneity and must be interpreted contextually.",
+            "Statistical review candidates are not invalid-data determinations.",
+            "Only annual inflation receives within-country modified MAD screening, requiring at least five observations.",
+            "Food insecurity prevalence and displacement counts are not statistically screened because pooled comparisons are unsuitable and their measurement semantics need further review.",
+            "A flagged inflation value may represent a genuine crisis; statistical flags never authorize deletion or correction.",
             "No source observations are imputed, resampled, deleted or rewritten.",
         ],
         "blocking_reasons": [
