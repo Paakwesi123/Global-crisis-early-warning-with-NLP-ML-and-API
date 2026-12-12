@@ -185,10 +185,10 @@ This creates four review artifacts in `data/processed/`:
 
 - `phase5_temporal_integrity.csv` — per-country/per-indicator period coverage, annual gaps, invalid periods and retrieval age.
 - `phase5_freshness_report.csv` — latest observed period, retrieval age and a clearly labelled reference-period-to-retrieval lag proxy.
-- `phase5_outlier_review.csv` — pooled within-indicator IQR review candidates; these are not automatic errors.
+- `phase5_outlier_review.csv` — conservative within-country annual-inflation MAD review candidates; food-insecurity prevalence and displacement counts are not pooled or statistically flagged.
 - `phase5_temporal_readiness.json` — run status, interpretation limits and remaining analytical blockers.
 
-The audit does not change source observations. It reports annual gaps only for annual series and does not infer missing monthly observations for source-reported irregular displacement series. Retrieval timestamps are not treated as provider publication dates. Period-end-based ages and lag values are explicitly labelled proxies. IQR flags are review candidates, not invalid-data decisions.
+The audit does not change source observations. It reports annual gaps only for annual series and does not infer missing monthly observations for source-reported irregular displacement series. Retrieval timestamps are not treated as provider publication dates. Period-end-based ages and lag values are explicitly labelled proxies. Within-country modified-MAD flags for annual inflation are review candidates, not invalid-data decisions; extreme values may represent genuine crises. No cross-country pooled outlier screening is applied.
 
 Run tests:
 
