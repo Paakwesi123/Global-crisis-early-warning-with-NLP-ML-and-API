@@ -171,3 +171,29 @@ python -m unittest discover -s tests -v
 ```
 
 Phase 4 is a metadata and profiling milestone. A catalog marked ready for review does not mean the data is ready for composite scoring. Frequency harmonization, cross-domain aggregation, crisis outcome definition and historical validation remain explicit blockers.
+
+
+## Phase 5 — Temporal and analytical validation
+
+Run after Phase 2 ingestion and the Phase 3/4 audits:
+
+```powershell
+python temporal_validation.py
+```
+
+This creates four review artifacts in `data/processed/`:
+
+- `phase5_temporal_integrity.csv` — per-country/per-indicator period coverage, annual gaps, invalid periods and retrieval age.
+- `phase5_freshness_report.csv` — latest observed period, retrieval age and a clearly labelled reference-period-to-retrieval lag proxy.
+- `phase5_outlier_review.csv` — pooled within-indicator IQR review candidates; these are not automatic errors.
+- `phase5_temporal_readiness.json` — run status, interpretation limits and remaining analytical blockers.
+
+The audit does not change source observations. It reports annual gaps only for annual series and does not infer missing monthly observations for source-reported irregular displacement series. Retrieval timestamps are not treated as provider publication dates. Period-end-based ages and lag values are explicitly labelled proxies. IQR flags are review candidates, not invalid-data decisions.
+
+Run tests:
+
+```powershell
+python -m unittest discover -s tests -v
+```
+
+Phase 5 diagnostics do not authorize frequency harmonization, cross-domain aggregation, composite scoring or forecasting. Those remain blocked pending source-specific release/reference-period documentation, displacement series semantics, a defined target outcome and historical validation.
