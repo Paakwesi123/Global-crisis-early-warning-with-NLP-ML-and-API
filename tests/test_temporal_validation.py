@@ -58,15 +58,37 @@ class TemporalValidationTests(unittest.TestCase):
         self.assertEqual(profiles[0]["invalid_period_rows"], 1)
         self.assertEqual(profiles[0]["valid_period_count"], 0)
 
-    def test_extreme_value_is_review_candidate_not_invalid(self):
+    def test_inflation_review_is_within_country_history(self):
         base = frame().iloc[0].to_dict()
         rows = [
-            {**base, "iso3": f"C{i:02d}", "value": value}
-            for i, value in enumerate([1, 2, 3, 4, 5, 6, 557.2])
+            {**base, "iso3": "ZWE", "value": value,
+             "observation_date": str(2015 + i)}
+            for i, value in enumerate([2, 3, 4, 5, 6, 7, 557.2])
         ]
         _, _, outliers = audit_temporal_frame(frame(rows), "inflation", self.as_of)
         self.assertTrue(any(row["value"] == 557.2 for row in outliers))
         self.assertTrue(all(row["review_status"] == "REVIEW_CANDIDATE_NOT_INVALID" for row in outliers))
+        self.assertIn("within-country", outliers[0]["outlier_method"])
+
+    def test_cross_country_inflation_values_are_not_pooled(self):
+        base = frame().iloc[0].to_dict()
+        rows = [
+            {**base, "iso3": f"C{i:02d}", "value": value,
+             "observation_date": "2020"}
+            for i, value in enumerate([1, 2, 3, 4, 5, 6, 557.2])
+        ]
+        _, _, outliers = audit_temporal_frame(frame(rows), "inflation", self.as_of)
+        self.assertEqual(outliers, [])
+
+    def test_displacement_counts_are_not_cross_country_outliers(self):
+        base = frame().iloc[0].to_dict()
+        rows = [
+            {**base, "iso3": f"C{i:02d}", "indicator_code": "UNHCR_IDP_UNHCR",
+             "value": value, "observation_date": f"202{i}-12"}
+            for i, value in enumerate([100, 200, 300, 400, 500, 600, 11559970])
+        ]
+        _, _, outliers = audit_temporal_frame(frame(rows), "displacement", self.as_of)
+        self.assertEqual(outliers, [])
 
     def test_missing_required_column_fails_clearly(self):
         with self.assertRaisesRegex(ValueError, "missing required columns"):
